@@ -1,0 +1,44 @@
+{
+  "name": "emotional-explosion",
+  "version": "1.0.0",
+  "description": "给 LLM 聊天角色用的情绪极点机制：到极点时临时接管人设里的收敛规则，让她真的炸出来（怒/喜/崩/怕/冷/累/醋 七种）。零依赖。",
+  "type": "module",
+  "main": "./explosion.mjs",
+  "exports": {
+    ".": "./explosion.mjs",
+    "./triggers": "./triggers.mjs"
+  },
+  "files": [
+    "explosion.mjs",
+    "triggers.mjs",
+    "README.md",
+    "实施清单.md",
+    "情绪爆炸-单文件版.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node verify.mjs",
+    "demo": "node example.mjs"
+  },
+  "keywords": [
+    "llm",
+    "chatbot",
+    "persona",
+    "emotion",
+    "emotional-state",
+    "prompt-engineering",
+    "ai-companion"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=16"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/你的用户名/emotional-explosion.git"
+  },
+  "bugs": {
+    "url": "https://github.com/你的用户名/emotional-explosion/issues"
+  },
+  "homepage": "https://github.com/你的用户名/emotional-explosion#readme"
+}
