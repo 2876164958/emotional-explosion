@@ -1,6 +1,6 @@
 {
   "name": "emotional-explosion",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "给 LLM 聊天角色用的情绪极点机制：到极点时临时接管人设里的收敛规则，让她真的炸出来（怒/喜/崩/怕/冷/累/醋 七种）。零依赖。",
   "type": "module",
   "main": "./explosion.mjs",
