@@ -63,10 +63,13 @@
 <div class="seed">
   <span>示例状态：</span>
   <button id="seedNormal" class="on">平常</button>
-  <button id="seedGrief">崩着</button>
-  <button id="seedPanic">怕着</button>
-  <button id="seedWrath">炸着</button>
-  <button id="seedCold">冷着</button>
+  <button id="seedWrath">怒</button>
+  <button id="seedJoy">喜</button>
+  <button id="seedGrief">崩</button>
+  <button id="seedPanic">怕</button>
+  <button id="seedCold">冷</button>
+  <button id="seedWorn">累</button>
+  <button id="seedJealous">醋</button>
 </div>
 
 <div class="grid">
@@ -331,7 +334,16 @@ const EXPLOSION_KINDS = Object.freeze({
   cold: {
     id: 'cold',
     label: '冷爆',
-    keys: ['wronged'],
+    // 【2026-12-02 修：冷爆永远炸不出来的 bug】
+    //
+    // 原来 keys: ['wronged']，而醋爆也吃 wronged、门槛更低（0.65 < 0.82）、
+    // 优先级更高。于是 wronged 一高就永远判成醋爆，「气消了仇还在」的冷爆
+    // 一次都轮不上——结构冲突，不是参数问题。
+    //
+    // 现在冷爆只认记仇（resentment），醋爆只认吃醋（jealousy）：
+    //   冷 = 怨还在、火下去了（angryBelow 0.45 保证这点）
+    //   醋 = 酸，跟有没有怨无关
+    keys: [],
     affects: ['resentment'],
     threshold: 0.82,
     moodBelow: 45,
@@ -392,7 +404,8 @@ const EXPLOSION_KINDS = Object.freeze({
   jealous: {
     id: 'jealous',
     label: '醋爆',
-    keys: ['wronged'],
+    // 同上：只认 jealousy，不再靠 wronged（否则会把冷爆全吃掉）
+    keys: [],
     affects: ['jealousy'],
     threshold: 0.65,
     moodBelow: 88,
@@ -1681,12 +1694,17 @@ const { EXPLOSION_KINDS, effectiveKind, pickExplosionKind, explosionText, explos
 const { AFFECT_DEFAULTS, detectAll, deriveTransmitters, setPartnerWords } = TRIGGERS
 
 // ── 示例状态（对应面板里读的真数据）────────────────────
+// 【注意】崩 / 累 / 喜 / 醋 这四种靠的是「向量项」（teary、wronged、worn…），
+// 不是七个状态量。所以每个示例都要带一份 vector，否则那四种永远炸不出来。
 const SEEDS = {
-  normal: { label: '平常', mood: 62, affect: {} },
-  grief: { label: '崩着', mood: 22, affect: { dread: 0.55, worry: 0.6, soothe: 0.2 } },
-  panic: { label: '怕着', mood: 42, affect: { dread: 0.9, fear: 0.7, worry: 0.8 } },
-  wrath: { label: '炸着', mood: 28, affect: { anger: 0.92, resentment: 0.7 } },
-  cold: { label: '冷着', mood: 42, affect: { resentment: 0.9, anger: 0.2 } },
+  normal:  { label: '平常', mood: 62, affect: {}, vector: {} },
+  grief:   { label: '崩着', mood: 22, affect: { dread: 0.55, worry: 0.6 }, vector: { teary: 0.9, wronged: 0.8 } },
+  panic:   { label: '怕着', mood: 42, affect: { dread: 0.9, fear: 0.7, worry: 0.8 }, vector: {} },
+  wrath:   { label: '炸着', mood: 28, affect: { anger: 0.92, resentment: 0.7 }, vector: { annoyed: 0.9 } },
+  cold:    { label: '冷着', mood: 42, affect: { resentment: 0.9, anger: 0.2 }, vector: { wronged: 0.9 } },
+  joy:     { label: '喜着', mood: 88, affect: { soothe: 0.8 }, vector: { 'content-sated': 0.9, affectionate: 0.85 } },
+  worn:    { label: '累着', mood: 30, affect: {}, vector: { worn: 0.95 } },
+  jealous: { label: '醋着', mood: 70, affect: { jealousy: 0.85 }, vector: { wronged: 0.8 } },
 }
 const AFF_KEYS = [
   ['anger', '生气'], ['resentment', '记仇'], ['soothe', '被哄'],
@@ -1697,6 +1715,7 @@ const TH_LABEL = { wrath: '怒爆', joy: '喜爆', grief: '崩', panic: '怕爆'
 
 let seedKey = 'normal'
 let state = { ...AFFECT_DEFAULTS }
+let vector = {}
 let mood = 62
 let overrides = {}
 let hits = []
@@ -1718,6 +1737,7 @@ function applySeed(key) {
   seedKey = key
   const sd = SEEDS[key] || SEEDS.normal
   state = { ...AFFECT_DEFAULTS, ...(sd.affect || {}) }
+  vector = { ...(sd.vector || {}) }
   mood = sd.mood
   document.querySelectorAll('.seed button').forEach((b) => {
     b.classList.toggle('on', b.id === 'seed' + key[0].toUpperCase() + key.slice(1))
@@ -1729,7 +1749,7 @@ function applySeed(key) {
 function renderNow() {
   const box = document.getElementById('now')
   box.textContent = ''
-  const kind = pickExplosionKind({}, state, { value: mood })
+  const kind = pickExplosionKind(vector, state, { value: mood })
   if (!kind) {
     box.append(h('div', { class: 'empty' }, '没在炸，正常说着话。'))
     box.append(h('div', { class: 'empty', style: { marginTop: 4 } }, '心情 ' + Math.round(mood)))
@@ -1759,12 +1779,12 @@ function renderAffect() {
 function renderKinds() {
   const box = document.getElementById('kinds')
   box.textContent = ''
-  const active = pickExplosionKind({}, state, { value: mood })
+  const active = pickExplosionKind(vector, state, { value: mood })
   for (const base of Object.values(EXPLOSION_KINDS)) {
     const k = effectiveKind(base.id) || base
     const on = active === base.id
     const bits = []
-    if (k.keys?.length) bits.push(k.keys.join('/') + ' ≥ ' + k.threshold)
+    if (k.keys?.length) bits.push(k.keys.join('/') + ' ≥ ' + k.threshold + '（向量）')
     if (k.affects?.length) bits.push(k.affects.join('/') + ' ≥ ' + k.threshold)
     if (k.moodBelow !== undefined) bits.push('心情 ≤ ' + k.moodBelow)
     if (k.moodAbove !== undefined) bits.push('心情 ≥ ' + k.moodAbove)
@@ -1819,7 +1839,7 @@ function renderHits() {
 // ── 注入文案 ──────────────────────────────────────────
 function renderInject() {
   const box = document.getElementById('inject')
-  const kind = pickExplosionKind({}, state, { value: mood })
+  const kind = pickExplosionKind(vector, state, { value: mood })
   if (!kind) { box.className = 'empty'; box.textContent = '（现在没在炸）'; return }
   box.className = ''
   const side = explosionSideText(kind, {}, state, { value: mood })
@@ -1832,7 +1852,7 @@ function renderLabels() {
   box.textContent = ''
   // 【注意】labels.mjs 有两个分支：传 null 时那支把五个状态量写死成 0；
   // 传对象才从第二个参数读 fear/worry/dread/anger/resentment。
-  const tx = deriveTransmitters({ value: mood, affect: state, groups: {}, night: 0 })
+  const tx = deriveTransmitters({ value: mood, affect: state, groups: vector, night: 0 })
   const { labels } = LABELS.computeLabels(tx, {
     ...tx, fear: state.fear, worry: state.worry, dread: state.dread,
     anger: state.anger, resentment: state.resentment,
