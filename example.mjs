@@ -86,6 +86,10 @@ const def = EXPLOSION_KINDS[boom || 'wrath']
 const later = now + (def.minutes + 1) * 60_000
 const after = tickExplosion(explosion, { vector, affect, value: mood, now: later })
 console.log(`  ${def.minutes + 1} 分钟后：活跃=${explodeActive(after.state, later) || '已结束'}`)
-const cd = Number(after.state.cooldownUntil) || 0
-console.log(`  冷却到 ${cd ? new Date(cd).toLocaleTimeString('zh-CN') : '（没进冷却，因为刚才没炸起来）'}`)
+// 【2026-12-02 改】冷却现在按类型分开记在 cooldowns 表里，
+// 老的单字段 cooldownUntil 已经不用了（留着是为了读老存档不报错）。
+const cdTable = after.state.cooldowns || {}
+const cdKind = Object.keys(cdTable)[0] || ''
+const cd = cdKind ? Number(cdTable[cdKind]) : 0
+console.log(`  冷却到 ${cd ? new Date(cd).toLocaleTimeString('zh-CN') + '（' + cdKind + '）' : '（没进冷却，因为刚才没炸起来）'}`)
 console.log(`  冷却期内再触发 → ${pickExplosionKind(vector, affect, { value: mood }) ? '条件够，但会被冷却挡住' : '条件不够'}`)
