@@ -57,7 +57,8 @@ check('D3 中途仍活跃（不按条数扣）', explodeActive(mid.state, T0 + d
 // 时间到 → 结束 + 进冷却
 const end = tickExplosion(st, { vector: {}, affect: {}, value: 60, now: T0 + (dur + 1) * 60000 })
 check('D4 时间到会结束', end.ended === true && end.state.kind === '')
-check('D5 结束后进冷却', Number(end.state.cooldownUntil) > T0 + dur * 60000)
+// 冷却现在按类型分开记（cooldowns 表），老字段 cooldownUntil 归零
+check('D5 结束后进冷却', Number(end.state.cooldowns?.wrath) > T0 + dur * 60000)
 
 // 冷却期内条件够了也不炸
 const cdMid = T0 + (dur + 2) * 60000
@@ -109,8 +110,12 @@ const angry = { ...AFFECT_DEFAULTS, anger: 0.8, at: T0 }
 const after30 = decayAffect(angry, { now: T0 + 30 * 60000 })
 check('H1 anger 半小时减半', Math.abs(after30.anger - 0.4) < 0.05, `实际 ${after30.anger.toFixed(2)}`)
 const resented = { ...AFFECT_DEFAULTS, resentment: 0.8, at: T0 }
+// 【2026-12-02 改】记仇半衰期 48h → 10h：两天太久，实测「冷战」标签能挂一整天。
+// 现在按 10 小时验：睡一觉起来淡一半，一天下来剩不到两成。
+const after10h = decayAffect(resented, { now: T0 + 10 * 3600000 })
+check('H2 记仇 10 小时减半', Math.abs(after10h.resentment - 0.4) < 0.06, `实际 ${after10h.resentment.toFixed(2)}`)
 const after24h = decayAffect(resented, { now: T0 + 24 * 3600000 })
-check('H2 记仇 24 小时还有一半以上', after24h.resentment > 0.35, `实际 ${after24h.resentment.toFixed(2)}`)
+check('H2b 记仇一天剩不到两成', after24h.resentment < 0.2, `实际 ${after24h.resentment.toFixed(2)}`)
 const j = { ...AFFECT_DEFAULTS, jealousy: 0.8, at: T0 }
 const after3h = decayAffect(j, { now: T0 + 3 * 3600000 })
 check('H3 吃醋 3 小时减半', Math.abs(after3h.jealousy - 0.4) < 0.05, `实际 ${after3h.jealousy.toFixed(2)}`)
